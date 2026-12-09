@@ -132,10 +132,16 @@ def verify_all():
         if gsc_content != 'google-site-verification: googleffaff865656e63b1.html':
             errors.append(f"Search Console verification file content mismatch: {gsc_content}")
 
-    # 6. Verify Google Tag Manager & Google Tag (gtag.js) on EVERY HTML page
+    # 6. Verify Google Tag Manager & Google Tag (gtag.js) + Canonical Favicons on EVERY HTML page
     import glob
     all_html_files = glob.glob(os.path.join(base_dir, '**', '*.html'), recursive=True)
     checked_pages = 0
+    required_favicons = [
+        'https://leads365.in/assets/images/favicon-96x96.png',
+        'https://leads365.in/assets/images/favicon-192x192.png',
+        'https://leads365.in/favicon.ico',
+        'https://leads365.in/assets/images/apple-touch-icon.png',
+    ]
     for hf in all_html_files:
         rel_h = os.path.relpath(hf, base_dir)
         if rel_h == 'googleffaff865656e63b1.html':
@@ -149,7 +155,38 @@ def verify_all():
             errors.append(f"{rel_h} missing G-6HLFBEL8DG gtag")
         if '<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WX3XJT56"' not in html_code:
             errors.append(f"{rel_h} missing GTM noscript iframe")
-    print(f"[OK] Google Tags Verified on all {checked_pages} HTML pages!")
+        for fav_url in required_favicons:
+            if fav_url not in html_code:
+                errors.append(f"{rel_h} missing canonical favicon {fav_url}")
+    print(f"[OK] Google Tags & Canonical Favicons Verified on all {checked_pages} HTML pages!")
+
+    # 7. Verify Favicon Assets Exist & Are Square / Under 50 KB
+    favicon_assets = [
+        ('favicon.ico', None),
+        ('assets/images/favicon-96x96.png', (96, 96)),
+        ('assets/images/favicon-192x192.png', (192, 192)),
+        ('assets/images/apple-touch-icon.png', (180, 180)),
+        ('assets/images/favicon.png', (192, 192)),
+    ]
+    try:
+        from PIL import Image
+        has_pil = True
+    except ImportError:
+        has_pil = False
+
+    for rel_asset, expected_size in favicon_assets:
+        asset_path = os.path.join(base_dir, rel_asset)
+        if not os.path.exists(asset_path):
+            errors.append(f"Missing favicon asset: {rel_asset}")
+            continue
+        size_bytes = os.path.getsize(asset_path)
+        if size_bytes > 50 * 1024:
+            errors.append(f"Favicon asset {rel_asset} too large: {size_bytes} bytes (> 50 KB)")
+        if has_pil and expected_size is not None:
+            with Image.open(asset_path) as im:
+                if im.size != expected_size:
+                    errors.append(f"Favicon {rel_asset} dimensions {im.size} != {expected_size}")
+    print("[OK] Favicon assets verified (dimensions & file sizes < 50 KB)!")
 
     print("\n--- SUMMARY OF VERIFICATION ---")
     if errors:

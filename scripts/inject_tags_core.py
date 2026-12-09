@@ -23,10 +23,17 @@ GTM_BODY = """  <!-- Google Tag Manager (noscript) -->
   height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <!-- End Google Tag Manager (noscript) -->"""
 
+CANONICAL_FAVICON = """  <!-- Favicon -->
+  <link rel="icon" type="image/png" sizes="96x96" href="https://leads365.in/assets/images/favicon-96x96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="https://leads365.in/assets/images/favicon-192x192.png">
+  <link rel="shortcut icon" href="https://leads365.in/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="https://leads365.in/assets/images/apple-touch-icon.png">"""
+
 core_files = [
     'index.html',
     'features.html',
     'pricing.html',
+    'free-trial.html',
     'about.html',
     'contact.html',
     'privacy-policy.html',
@@ -34,6 +41,10 @@ core_files = [
 ]
 
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+favicon_pattern = re.compile(
+    r'  <!-- Favicon -->\s*\n(?:\s*<link[^>]*icon[^>]*>\s*\n?)+',
+    re.IGNORECASE
+)
 
 for filename in core_files:
     file_path = os.path.join(base_dir, filename)
@@ -44,25 +55,31 @@ for filename in core_files:
     with open(file_path, 'r', encoding='utf-8') as f:
         content = f.read()
 
-    if 'GTM-WX3XJT56' in content:
-        print(f"{filename} already has GTM - skipping")
-        continue
+    changed = False
 
-    # Insert after <head>
-    head_pattern = re.compile(r'(<head[^>]*>)', re.IGNORECASE)
-    if not head_pattern.search(content):
-        print(f"Error: <head> not found in {filename}")
-        continue
-    content = head_pattern.sub(r'\1\n' + GTM_HEAD, content, count=1)
+    if 'GTM-WX3XJT56' not in content:
+        head_pattern = re.compile(r'(<head[^>]*>)', re.IGNORECASE)
+        if not head_pattern.search(content):
+            print(f"Error: <head> not found in {filename}")
+            continue
+        content = head_pattern.sub(r'\1\n' + GTM_HEAD, content, count=1)
 
-    # Insert after <body...>
-    body_pattern = re.compile(r'(<body[^>]*>)', re.IGNORECASE)
-    if not body_pattern.search(content):
-        print(f"Error: <body> not found in {filename}")
+        body_pattern = re.compile(r'(<body[^>]*>)', re.IGNORECASE)
+        if not body_pattern.search(content):
+            print(f"Error: <body> not found in {filename}")
+            continue
+        content = body_pattern.sub(r'\1\n' + GTM_BODY, content, count=1)
+        changed = True
+
+    if 'https://leads365.in/assets/images/favicon-96x96.png' not in content and favicon_pattern.search(content):
+        content = favicon_pattern.sub(CANONICAL_FAVICON + '\n', content, count=1)
+        changed = True
+
+    if not changed:
+        print(f"{filename} already up to date - skipping")
         continue
-    content = body_pattern.sub(r'\1\n' + GTM_BODY, content, count=1)
 
     with open(file_path, 'w', encoding='utf-8') as f:
         f.write(content)
 
-    print(f"Successfully injected GTM & gtag into {filename}")
+    print(f"Successfully updated tags & favicons in {filename}")
